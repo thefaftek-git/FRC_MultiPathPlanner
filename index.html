@@ -1,0 +1,1941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PathPlanner Viewer</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #1a1a2e;
+    color: #e0e0e0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.5rem;
+    margin-bottom: 16px;
+    color: #00d4ff;
+  }
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .controls-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  label.file-btn {
+    background: #00d4ff;
+    color: #1a1a2e;
+    padding: 8px 20px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s;
+  }
+  label.file-btn:hover { background: #00b8d9; }
+  label.file-btn.secondary {
+    background: #6c5ce7;
+    color: #fff;
+  }
+  label.file-btn.secondary:hover { background: #5a4bd1; }
+  label.file-btn.folder {
+    background: #00b894;
+    color: #1a1a2e;
+  }
+  label.file-btn.folder:hover { background: #00a381; }
+  input[type="file"] { display: none; }
+  .toggle-group { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggle-group label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .toggle-group input[type="checkbox"] { accent-color: #00d4ff; }
+  .info {
+    font-size: 0.8rem;
+    color: #888;
+    margin-bottom: 8px;
+  }
+  .status {
+    font-size: 0.8rem;
+    color: #00b894;
+    margin-bottom: 8px;
+    min-height: 1.2em;
+  }
+  .status.error { color: #ff6b6b; }
+  .canvas-wrap {
+    background: #16213e;
+    border: 2px solid #0f3460;
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+  }
+  canvas { display: block; }
+  #tooltip {
+    position: absolute;
+    background: rgba(0,0,0,0.85);
+    color: #fff;
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    pointer-events: none;
+    display: none;
+    white-space: nowrap;
+  }
+  .legend {
+    display: flex;
+    gap: 20px;
+    margin-top: 12px;
+    font-size: 0.8rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .legend-swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+  }
+  #autoLegend {
+    display: none;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 8px;
+    font-size: 0.8rem;
+    justify-content: center;
+  }
+  #autoLegend .legend-item { cursor: default; }
+  .path-info {
+    margin-top: 12px;
+    background: #16213e;
+    border: 1px solid #0f3460;
+    border-radius: 6px;
+    padding: 12px 20px;
+    font-size: 0.8rem;
+    max-width: 900px;
+    width: 100%;
+  }
+  .path-info h3 { color: #00d4ff; margin-bottom: 6px; }
+  .path-info table { width: 100%; border-collapse: collapse; }
+  .path-info th, .path-info td {
+    text-align: left;
+    padding: 3px 8px;
+    border-bottom: 1px solid #0f3460;
+  }
+  .path-info th { color: #aaa; }
+  .section-header {
+    color: #6c5ce7;
+    padding-top: 10px;
+    font-weight: 600;
+  }
+  .cmd-label {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    margin-left: 6px;
+  }
+  .cmd-path { background: #00d4ff33; color: #00d4ff; }
+  .cmd-named { background: #ffd93d33; color: #ffd93d; }
+  .anim-bar {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    max-width: 900px;
+    width: 100%;
+  }
+  .anim-controls {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .anim-btn {
+    background: #0f3460;
+    color: #e0e0e0;
+    border: 1px solid #00d4ff55;
+    border-radius: 5px;
+    padding: 5px 14px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: background 0.15s;
+  }
+  .anim-btn:hover { background: #1a5276; }
+  .anim-btn.active { background: #00d4ff; color: #1a1a2e; }
+  #animScrubber {
+    width: 340px;
+    accent-color: #00d4ff;
+  }
+  #animTimeLabel {
+    font-size: 0.8rem;
+    color: #00d4ff;
+    min-width: 80px;
+    text-align: center;
+  }
+  .speed-label { font-size: 0.8rem; color: #888; }
+  .select-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+  .select-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+  }
+  .select-group label { color: #aaa; }
+  .pp-select {
+    background: #0f3460;
+    color: #e0e0e0;
+    border: 1px solid #00d4ff55;
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    min-width: 200px;
+    max-width: 340px;
+  }
+  .pp-select:focus { outline: 1px solid #00d4ff; }
+  .mode-tab {
+    background: #0f3460;
+    color: #aaa;
+    border: 1px solid #00d4ff33;
+    border-radius: 5px;
+    padding: 5px 14px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: all 0.15s;
+  }
+  .mode-tab.active { background: #00d4ff; color: #1a1a2e; font-weight:600; border-color: #00d4ff; }
+  .combo-btn {
+    background: #6c5ce7;
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    padding: 6px 16px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 600;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .combo-btn:hover { background: #5a4bd1; }
+  .combo-btn:disabled { background: #444; color: #888; cursor: not-allowed; }
+  .combo-modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.78);
+    z-index: 1000;
+    overflow-y: auto;
+    padding: 24px 16px;
+  }
+  .combo-modal {
+    background: #1a1a2e;
+    border: 1px solid #6c5ce755;
+    border-radius: 10px;
+    padding: 24px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .combo-modal h2 { color: #6c5ce7; margin-bottom: 14px; font-size: 1.1rem; }
+  .combo-modal h3 { color: #aaa; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; margin: 16px 0 8px; }
+  .combo-progress-bar {
+    width: 100%; height: 8px; background: #0f3460;
+    border-radius: 4px; overflow: hidden; margin-bottom: 10px;
+  }
+  .combo-progress-fill {
+    height: 100%; background: #6c5ce7; width: 0%;
+    transition: width 0.1s; border-radius: 4px;
+  }
+  .combo-status { font-size: 0.8rem; color: #aaa; margin-bottom: 14px; }
+  .combo-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .combo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #0f3460;
+    border: 1px solid #00b89444;
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .combo-chip:hover { border-color: #00b894; }
+  .combo-chip .swatch {
+    width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+  }
+  .combo-chip.triple { border-color: #a29bfe44; }
+  .combo-chip.triple:hover { border-color: #a29bfe; }
+  .combo-none { font-size: 0.82rem; color: #555; font-style: italic; }
+  .combo-close {
+    float: right; background: none; border: none;
+    color: #aaa; font-size: 1.2rem; cursor: pointer; margin-top: -4px;
+  }
+  .combo-close:hover { color: #fff; }
+  .combo-summary { font-size: 0.82rem; color: #888; margin-bottom: 6px; }
+  .slot-folder-btn {
+    background: #0f3460;
+    color: #aaa;
+    border: 1px solid #00d4ff33;
+    border-radius: 4px;
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .slot-folder-btn:hover { border-color: #00d4ff; color: #00d4ff; }
+  .slot-folder-btn.loaded { border-color: #00b89488; color: #00b894; }
+  .slot-folder-btn.loaded:hover { border-color: #00b894; }
+</style>
+</head>
+<body>
+
+<h1>PathPlanner Path Viewer</h1>
+
+<div class="controls">
+  <button class="combo-btn" id="comboCheckBtn" disabled title="Load folders for at least 2 slots to enable">🔍 Safe Combo Check</button>
+</div>
+
+<!-- Combo check results modal -->
+<div class="combo-modal-overlay" id="comboOverlay">
+  <div class="combo-modal">
+    <button class="combo-close" id="comboClose">✕</button>
+    <h2>Safe Auto Combinations</h2>
+    <div class="combo-progress-bar"><div class="combo-progress-fill" id="comboProg"></div></div>
+    <div class="combo-status" id="comboStatus">Ready.</div>
+    <h3>Safe Pairs <span id="safePairCount" style="color:#00b894"></span></h3>
+    <div class="combo-summary" id="pairSummary"></div>
+    <div class="combo-chips" id="safePairs"><span class="combo-none">Run check to see results.</span></div>
+    <h3>Safe Triples <span id="safeTripleCount" style="color:#a29bfe"></span></h3>
+    <div class="combo-summary" id="tripleSummary"></div>
+    <div class="combo-chips" id="safeTriples"><span class="combo-none">Run check to see results.</span></div>
+  </div>
+</div>
+
+<!-- Shown after folder load -->
+<div class="select-row" id="selectRow">
+  <div class="select-group">
+    <button class="mode-tab active" id="tabAuto">Auto</button>
+    <button class="mode-tab" id="tabPath">Single Path</button>
+  </div>
+  <div id="autoSelectGroup" style="display:flex; flex-direction:column; gap:6px">
+    <div class="select-group">
+      <div style="width:14px;height:14px;border-radius:3px;flex-shrink:0;background:#00d4ff"></div>
+      <label>Auto 1:</label>
+      <select class="pp-select auto-sel" id="autoSelect0" data-slot="0"><option value="">— none —</option></select>
+      <label class="slot-folder-btn" id="slotFolderBtn0" title="Load folder for Slot 1">📁 Load Folder
+        <input type="file" class="slot-folder-input" data-slot="0" webkitdirectory style="display:none">
+      </label>
+    </div>
+    <div class="select-group">
+      <div style="width:14px;height:14px;border-radius:3px;flex-shrink:0;background:#ff9f43"></div>
+      <label>Auto 2:</label>
+      <select class="pp-select auto-sel" id="autoSelect1" data-slot="1"><option value="">— none —</option></select>
+      <label class="slot-folder-btn" id="slotFolderBtn1" title="Load folder for Slot 2">📁 Load Folder
+        <input type="file" class="slot-folder-input" data-slot="1" webkitdirectory style="display:none">
+      </label>
+    </div>
+    <div class="select-group">
+      <div style="width:14px;height:14px;border-radius:3px;flex-shrink:0;background:#6bff6b"></div>
+      <label>Auto 3:</label>
+      <select class="pp-select auto-sel" id="autoSelect2" data-slot="2"><option value="">— none —</option></select>
+      <label class="slot-folder-btn" id="slotFolderBtn2" title="Load folder for Slot 3">📁 Load Folder
+        <input type="file" class="slot-folder-input" data-slot="2" webkitdirectory style="display:none">
+      </label>
+    </div>
+  </div>
+  <div class="select-group" id="pathSelectGroup" style="display:none">
+    <label for="pathSelect">Path:</label>
+    <select class="pp-select" id="pathSelect"><option value="">— select path —</option></select>
+  </div>
+</div>
+
+<div class="controls-row">
+  <div class="toggle-group">
+    <label><input type="checkbox" id="showControls" checked> Control Points</label>
+    <label><input type="checkbox" id="showGrid" checked> Grid</label>
+    <label><input type="checkbox" id="showArrows" checked> Direction</label>
+    <label><input type="checkbox" id="showWaypoints" checked> Waypoints</label>
+    <label><input type="checkbox" id="showEventMarkers"> Events</label>
+    <label><input type="checkbox" id="showTimings" checked> Waypoint Times</label>
+    <label style="color:#ff5555"><input type="checkbox" id="showCollisions"> Collision Zones</label>
+  </div>
+</div>
+
+<div class="info" id="fieldInfo">Field: 17.548m × 8.052m</div>
+<div class="status" id="status"></div>
+
+<div class="canvas-wrap">
+  <canvas id="field"></canvas>
+  <div id="tooltip"></div>
+</div>
+
+<div class="anim-bar" id="animBar">
+  <div class="anim-controls">
+    <button class="anim-btn" id="animPlayBtn">▶ Play</button>
+    <button class="anim-btn" id="animResetBtn">⏮ Reset</button>
+    <span class="speed-label">Speed:</span>
+    <button class="anim-btn" id="spd025">0.25×</button>
+    <button class="anim-btn" id="spd05">0.5×</button>
+    <button class="anim-btn active" id="spd1">1×</button>
+    <button class="anim-btn" id="spd2">2×</button>
+    <span id="animTimeLabel">0.00s / 0.00s</span>
+  </div>
+  <input type="range" id="animScrubber" min="0" max="1000" value="0">
+</div>
+
+<div class="legend" id="singleLegend">
+  <div class="legend-item"><div class="legend-swatch" style="background:#00d4ff"></div> Path</div>
+  <div class="legend-item"><div class="legend-swatch" style="background:#ff6b6b"></div> Anchor Points</div>
+  <div class="legend-item"><div class="legend-swatch" style="background:#ffd93d"></div> Control Points</div>
+  <div class="legend-item"><div class="legend-swatch" style="background:#6bff6b"></div> Start</div>
+  <div class="legend-item"><div class="legend-swatch" style="background:#ff6bff"></div> End</div>
+</div>
+<div id="autoLegend"></div>
+
+<div class="path-info" id="pathInfo" style="display:none">
+  <h3>Path Details</h3>
+  <div id="pathDetails"></div>
+</div>
+
+<script>
+const FIELD_WIDTH = 17.548;
+const FIELD_HEIGHT = 8.052;
+
+// Robot dimensions and constraints — overwritten when settings.json is loaded
+let ROBOT_W = 0.9017;
+let ROBOT_L = 0.8509;
+let DEFAULT_MAX_VEL   = 3.0;
+let DEFAULT_MAX_ACCEL = 3.0;
+let DEFAULT_MAX_ANG_VEL   = 540.0;
+let DEFAULT_MAX_ANG_ACCEL = 720.0;
+let SETTINGS_LOADED = false;
+
+const PATH_COLORS = [
+  '#00d4ff', '#ff6b6b', '#ffd93d', '#6bff6b', '#ff6bff',
+  '#ff9f43', '#a29bfe', '#fd79a8', '#55efc4', '#74b9ff',
+  '#e17055', '#00cec9', '#fab1a0', '#81ecec', '#dfe6e9'
+];
+
+function applySettings(s) {
+  if (!s) return;
+  if (s.robotWidth     != null) ROBOT_W = s.robotWidth;
+  if (s.robotLength    != null) ROBOT_L = s.robotLength;
+  if (s.defaultMaxVel  != null) DEFAULT_MAX_VEL   = s.defaultMaxVel;
+  if (s.defaultMaxAccel!= null) DEFAULT_MAX_ACCEL = s.defaultMaxAccel;
+  if (s.defaultMaxAngVel   != null) DEFAULT_MAX_ANG_VEL   = s.defaultMaxAngVel;
+  if (s.defaultMaxAngAccel != null) DEFAULT_MAX_ANG_ACCEL = s.defaultMaxAngAccel;
+  SETTINGS_LOADED = true;
+  document.getElementById('fieldInfo').textContent =
+    `Field: ${FIELD_WIDTH}m × ${FIELD_HEIGHT}m  |  ` +
+    `Robot: ${ROBOT_L.toFixed(3)}m × ${ROBOT_W.toFixed(3)}m  |  ` +
+    `Max vel: ${DEFAULT_MAX_VEL} m/s  Max accel: ${DEFAULT_MAX_ACCEL} m/s²`;
+}
+
+// Preload field background image
+const fieldImg = new Image();
+fieldImg.src = 'field26.png';
+fieldImg.onload = () => render();
+
+const canvas = document.getElementById('field');
+const ctx = canvas.getContext('2d');
+const tooltip = document.getElementById('tooltip');
+const statusEl = document.getElementById('status');
+
+// State
+let singlePath = null;
+const AUTO_SLOT_COLORS = ['#00d4ff', '#ff9f43', '#6bff6b'];
+let activeAutos = [null, null, null];
+let mode = 'empty';
+let scale = 1;
+
+// Per-slot overrides — each slot has its own folder (paths, autos, settings).
+let slotPathLibraries  = [{}, {}, {}];
+let slotAutoLibraries  = [{}, {}, {}];
+let slotSettingsLoaded = [false, false, false];
+let slotRobotW = [0.9017, 0.9017, 0.9017]; // per-slot robot width (m)
+let slotRobotL = [0.8509, 0.8509, 0.8509]; // per-slot robot length (m)
+
+// Returns the library for the given slot.
+function effectiveAutoLibrary(slotIdx) {
+  return slotAutoLibraries[slotIdx];
+}
+function effectivePathLibrary(slotIdx) {
+  return slotPathLibraries[slotIdx];
+}
+// Returns all paths across all slots merged (for single-path dropdown).
+function combinedPathLibrary() {
+  const merged = {};
+  slotPathLibraries.forEach(lib => Object.assign(merged, lib));
+  return merged;
+}
+
+// ---------- TIMING ENGINE ----------
+// Build a dense set of samples along a bezier curve (arc-length parameterized)
+// Returns array of {t, x, y, dist} sorted by cumulative arc length
+const BEZIER_SAMPLES = 200;
+
+function sampleBezierSegment(p0, p1, p2, p3) {
+  const pts = [];
+  for (let i = 0; i <= BEZIER_SAMPLES; i++) {
+    const t = i / BEZIER_SAMPLES;
+    const m = 1 - t;
+    pts.push({
+      t,
+      x: m**3*p0.x + 3*m**2*t*p1.x + 3*m*t**2*p2.x + t**3*p3.x,
+      y: m**3*p0.y + 3*m**2*t*p1.y + 3*m*t**2*p2.y + t**3*p3.y
+    });
+  }
+  // Compute cumulative arc length
+  let cum = 0;
+  const out = [{t: 0, x: pts[0].x, y: pts[0].y, dist: 0}];
+  for (let i = 1; i < pts.length; i++) {
+    const dx = pts[i].x - pts[i-1].x;
+    const dy = pts[i].y - pts[i-1].y;
+    cum += Math.sqrt(dx*dx + dy*dy);
+    out.push({t: pts[i].t, x: pts[i].x, y: pts[i].y, dist: cum});
+  }
+  return out;
+}
+
+// Trapezoidal velocity profile: given total arc length, v0, v1, maxV, maxA
+// Returns total time and a function time->distance
+function trapezoidalProfile(arcLen, v0, v1, maxV, maxA) {
+  v0 = Math.max(0, v0); v1 = Math.max(0, v1);
+  maxV = Math.max(0.01, maxV); maxA = Math.max(0.01, maxA);
+
+  // Build a very simple numerical profile using constant-accel phases
+  // Phase 1: accelerate from v0 toward maxV
+  // Phase 2: cruise at maxV
+  // Phase 3: decelerate from maxV to v1
+  // (Handle cases where we can't reach maxV)
+
+  // Distance to reach maxV from v0, and decelerate to v1
+  const dAccel = (maxV*maxV - v0*v0) / (2 * maxA);
+  const dDecel = (maxV*maxV - v1*v1) / (2 * maxA);
+
+  let vPeak = maxV;
+  let dA = dAccel, dD = dDecel;
+
+  if (dA + dD > arcLen) {
+    // Triangle profile — find achievable peak velocity
+    // v² = v0² + 2a*dA   and  dA + dD = arcLen
+    // v² - v0² = 2a*dA  → dA = (v²-v0²)/(2a)
+    // v² - v1² = 2a*dD  → dD = (v²-v1²)/(2a)
+    // dA + dD = arcLen → (2v² - v0² - v1²)/(2a) = arcLen
+    vPeak = Math.sqrt((v0*v0 + v1*v1) / 2 + maxA * arcLen);
+    vPeak = Math.min(vPeak, maxV);
+    dA = (vPeak*vPeak - v0*v0) / (2 * maxA);
+    dD = (vPeak*vPeak - v1*v1) / (2 * maxA);
+    dA = Math.max(0, dA); dD = Math.max(0, dD);
+    if (dA + dD > arcLen) { dA = arcLen / 2; dD = arcLen - dA; }
+  }
+
+  const dCruise = arcLen - dA - dD;
+  const tA = (vPeak - v0) / maxA;
+  const tD = (vPeak - v1) / maxA;
+  const tC = dCruise / vPeak;
+  const totalTime = tA + tC + tD;
+
+  // dist(time) function for scrubbing
+  function distAtTime(tt) {
+    if (tt <= 0) return 0;
+    if (tt >= totalTime) return arcLen;
+    if (tt <= tA) {
+      // accel phase
+      return v0*tt + 0.5*maxA*tt*tt;
+    } else if (tt <= tA + tC) {
+      const dt = tt - tA;
+      return dA + vPeak * dt;
+    } else {
+      const dt = tt - tA - tC;
+      return dA + dCruise + vPeak*dt - 0.5*maxA*dt*dt;
+    }
+  }
+
+  function velAtTime(tt) {
+    if (tt <= 0) return v0;
+    if (tt >= totalTime) return v1;
+    if (tt <= tA) return v0 + maxA * tt;
+    if (tt <= tA + tC) return vPeak;
+    return vPeak - maxA * (tt - tA - tC);
+  }
+
+  return { totalTime, distAtTime, velAtTime, dA, dD, dCruise, tA, tC, tD, vPeak };
+}
+
+// Build a timeline for a single pathData object
+// Returns { samples, waypointTimes, totalTime }
+// samples: [{time, x, y, heading}] dense array
+function buildPathTimeline(pathData) {
+  if (!pathData || !pathData.waypoints || pathData.waypoints.length < 2) return null;
+  const wp = pathData.waypoints;
+  const gc = pathData.globalConstraints || {};
+  // Per-path constraints override the settings.json defaults.
+  // PathPlanner's "unlimited" flag means no velocity/accel constraint — use a very large value.
+  const unlimited = gc.unlimited === true;
+  const maxVel   = unlimited ? 100 : (gc.maxVelocity    != null ? gc.maxVelocity    : DEFAULT_MAX_VEL);
+  const maxAccel = unlimited ? 100 : (gc.maxAcceleration != null ? gc.maxAcceleration : DEFAULT_MAX_ACCEL);
+  const v0 = pathData.idealStartingState ? (pathData.idealStartingState.velocity || 0) : 0;
+  const v1 = pathData.goalEndState       ? (pathData.goalEndState.velocity       || 0) : 0;
+
+  // Collect all bezier segments
+  const segments = [];
+  for (let i = 0; i < wp.length - 1; i++) {
+    const p0 = wp[i].anchor;
+    const p1 = wp[i].nextControl || wp[i].anchor;
+    const p2 = wp[i+1].prevControl || wp[i+1].anchor;
+    const p3 = wp[i+1].anchor;
+    const samples = sampleBezierSegment(p0, p1, p2, p3);
+    segments.push({ p0, p1, p2, p3, samples, arcLen: samples[samples.length-1].dist });
+  }
+
+  const totalArc = segments.reduce((s, seg) => s + seg.arcLen, 0);
+  const profile = trapezoidalProfile(totalArc, v0, v1, maxVel, maxAccel);
+
+  // Build cumulative arc lengths per segment so we can convert arcDist → waypointRelativePos.
+  // waypointRelativePos: 0 = first waypoint, 1 = second waypoint, etc. (float).
+  const segCumArc = [0];
+  for (const seg of segments) segCumArc.push(segCumArc[segCumArc.length - 1] + seg.arcLen);
+
+  function arcToWaypointPos(arcDist) {
+    for (let i = 0; i < segments.length; i++) {
+      if (arcDist <= segCumArc[i + 1] + 1e-9) {
+        const frac = segments[i].arcLen < 1e-9 ? 0 : (arcDist - segCumArc[i]) / segments[i].arcLen;
+        return i + Math.max(0, Math.min(1, frac));
+      }
+    }
+    return segments.length; // past end → last waypoint index
+  }
+
+  // Gather all rotation control points (PathPlanner degrees, 0° = +X, CCW positive).
+  const startRot = pathData.idealStartingState ? (pathData.idealStartingState.rotation ?? 0) : 0;
+  const endRot   = pathData.goalEndState       ? (pathData.goalEndState.rotation       ?? 0) : 0;
+  const rotCtrl = [{ wpos: 0, deg: startRot }];
+  if (pathData.rotationTargets) {
+    for (const rt of pathData.rotationTargets) {
+      rotCtrl.push({ wpos: rt.waypointRelativePos, deg: rt.rotationDegrees });
+    }
+  }
+  rotCtrl.push({ wpos: segments.length, deg: endRot });
+  rotCtrl.sort((a, b) => a.wpos - b.wpos);
+
+  // Linearly interpolate rotation at a given waypointRelativePos, wrapping through the short arc.
+  function interpolateRotDeg(wpos) {
+    if (rotCtrl.length === 1) return rotCtrl[0].deg;
+    let lo = rotCtrl[0], hi = rotCtrl[rotCtrl.length - 1];
+    for (let i = 0; i < rotCtrl.length - 1; i++) {
+      if (wpos >= rotCtrl[i].wpos && wpos <= rotCtrl[i + 1].wpos) {
+        lo = rotCtrl[i]; hi = rotCtrl[i + 1]; break;
+      }
+    }
+    const span = hi.wpos - lo.wpos;
+    if (span < 1e-9) return lo.deg;
+    let delta = hi.deg - lo.deg;
+    while (delta >  180) delta -= 360;
+    while (delta < -180) delta += 360;
+    return lo.deg + delta * ((wpos - lo.wpos) / span);
+  }
+
+  // Map arc distance to position by walking segments
+  function posAtArc(arcDist) {
+    let remaining = arcDist;
+    for (const seg of segments) {
+      if (remaining <= seg.arcLen) {
+        // Binary search within segment samples
+        const samps = seg.samples;
+        let lo = 0, hi = samps.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (samps[mid].dist <= remaining) lo = mid; else hi = mid;
+        }
+        const a = samps[lo], b = samps[hi];
+        const frac = (b.dist - a.dist) < 1e-9 ? 0 : (remaining - a.dist) / (b.dist - a.dist);
+        return { x: a.x + frac*(b.x - a.x), y: a.y + frac*(b.y - a.y) };
+      }
+      remaining -= seg.arcLen;
+    }
+    const last = wp[wp.length-1].anchor;
+    return { x: last.x, y: last.y };
+  }
+
+  // Build dense time samples (100 per second estimated, min 100 total)
+  const numFrames = Math.max(100, Math.ceil(profile.totalTime * 100));
+  const timeStep = profile.totalTime / numFrames;
+  const denseSamples = [];
+  for (let i = 0; i <= numFrames; i++) {
+    const t = Math.min(i * timeStep, profile.totalTime);
+    const d = profile.distAtTime(t);
+    const pos = posAtArc(d);
+    // Heading from PathPlanner rotation targets (independent of movement direction).
+    const wpos = arcToWaypointPos(d);
+    const heading = interpolateRotDeg(wpos) * Math.PI / 180;
+    denseSamples.push({ time: t, x: pos.x, y: pos.y, heading });
+  }
+
+  // Compute time at each waypoint anchor
+  const waypointTimes = [];
+  let arcCum = 0;
+  waypointTimes.push(0); // first waypoint at t=0
+  for (let i = 0; i < segments.length; i++) {
+    arcCum += segments[i].arcLen;
+    // Find time when dist >= arcCum
+    let lo = 0, hi = profile.totalTime;
+    for (let iter = 0; iter < 50; iter++) {
+      const mid = (lo + hi) / 2;
+      if (profile.distAtTime(mid) < arcCum) lo = mid; else hi = mid;
+    }
+    waypointTimes.push((lo + hi) / 2);
+  }
+
+  return { samples: denseSamples, waypointTimes, totalTime: profile.totalTime, totalArc };
+}
+
+// Build a chained timeline from an array of {data, color, name} path objects.
+// Returns { segments, totalTime } or null.
+function buildAutoTimeline(paths) {
+  if (!paths || paths.length === 0) return null;
+  const segments = [];
+  let cumulativeTime = 0;
+  for (const p of paths) {
+    const tl = buildPathTimeline(p.data);
+    if (!tl) continue;
+    segments.push({ timeline: tl, color: p.color, name: p.name || '', startTime: cumulativeTime });
+    cumulativeTime += tl.totalTime;
+  }
+  return { segments, totalTime: cumulativeTime };
+}
+
+// Animation state
+let combinedTimeline = null; // used only for single-path mode
+let collisionData = null; // cached OBB collision warnings
+let animTime = 0;
+let animPlaying = false;
+let animSpeed = 1.0;
+let animRAF = null;
+let animLastWall = null;
+
+// ---------- COLLISION DETECTION ----------
+// Separating Axis Theorem overlap test for two identical-size OBBs (ROBOT_L × ROBOT_W).
+function obbOverlap(x1, y1, h1, w1, l1, x2, y2, h2, w2, l2) {
+  const hl1 = l1 / 2, hw1 = w1 / 2;
+  const hl2 = l2 / 2, hw2 = w2 / 2;
+  const c1 = Math.cos(h1), s1 = Math.sin(h1);
+  const c2 = Math.cos(h2), s2 = Math.sin(h2);
+  const corners1 = [
+    [x1 + hl1*c1 + hw1*(-s1), y1 + hl1*s1 + hw1*c1],
+    [x1 + hl1*c1 - hw1*(-s1), y1 + hl1*s1 - hw1*c1],
+    [x1 - hl1*c1 + hw1*(-s1), y1 - hl1*s1 + hw1*c1],
+    [x1 - hl1*c1 - hw1*(-s1), y1 - hl1*s1 - hw1*c1]
+  ];
+  const corners2 = [
+    [x2 + hl2*c2 + hw2*(-s2), y2 + hl2*s2 + hw2*c2],
+    [x2 + hl2*c2 - hw2*(-s2), y2 + hl2*s2 - hw2*c2],
+    [x2 - hl2*c2 + hw2*(-s2), y2 - hl2*s2 + hw2*c2],
+    [x2 - hl2*c2 - hw2*(-s2), y2 - hl2*s2 - hw2*c2]
+  ];
+  const axes = [[c1, s1], [-s1, c1], [c2, s2], [-s2, c2]];
+  for (const [ax, ay] of axes) {
+    let mn1 = Infinity, mx1 = -Infinity, mn2 = Infinity, mx2 = -Infinity;
+    for (const [cx, cy] of corners1) { const p = cx*ax + cy*ay; mn1 = Math.min(mn1, p); mx1 = Math.max(mx1, p); }
+    for (const [cx, cy] of corners2) { const p = cx*ax + cy*ay; mn2 = Math.min(mn2, p); mx2 = Math.max(mx2, p); }
+    if (mx1 < mn2 || mx2 < mn1) return false;
+  }
+  return true;
+}
+
+function computeCollisions() {
+  collisionData = null;
+  if (mode !== 'multi-auto') return;
+  const activeSlots = activeAutos
+    .map((a, i) => (a && a.timeline ? { slot: a, idx: i } : null))
+    .filter(Boolean);
+  if (activeSlots.length < 2) return;
+
+  const SAMPLE_DT   = 0.04; // 25 Hz outer scan
+  const TIME_WINDOW = 0.5;  // ±0.5 s temporal search for each outer sample
+
+  // Compute global max time across all active slots so that parked robots
+  // (autos that have already ended) are sampled at their final position
+  // for the remainder of the longest auto's run.
+  let maxT = 0;
+  for (const { slot } of activeSlots) maxT = Math.max(maxT, slot.timeline.totalTime);
+
+  // Pre-sample every slot into a flat array extended to globalMaxT.
+  // getAnimPosFromTimeline returns the final position for t > totalTime.
+  const presampled = activeSlots.map(({ slot, idx }) => {
+    const ownMaxT = slot.timeline.totalTime;
+    const count = Math.ceil(maxT / SAMPLE_DT) + 1;
+    const arr = [];
+    for (let k = 0; k <= count; k++) {
+      const t = Math.min(k * SAMPLE_DT, maxT);
+      const pos = getAnimPosFromTimeline(slot.timeline, t);
+      arr.push(pos ? { t, x: pos.x, y: pos.y, heading: pos.heading } : null);
+    }
+    return { idx, arr, maxT: ownMaxT };
+  });
+
+  // For each pair (A, B), for each time-sample of A:
+  //   Does robot B's OBB at ANY time T' in [T−0.5, T+0.5] overlap robot A's OBB at T?
+  // If yes → highlight robot A's position at T on its path.
+  // Same check symmetrically for B.
+  const hitTimesPerSlot = {}; // slotIdx → float[]
+
+  function checkSlotAgainstOther(target, other) {
+    for (let ki = 0; ki < target.arr.length; ki++) {
+      const pT = target.arr[ki];
+      if (!pT) continue;
+      const kMin = Math.max(0, Math.round((pT.t - TIME_WINDOW) / SAMPLE_DT));
+      const kMax = Math.min(other.arr.length - 1, Math.round((pT.t + TIME_WINDOW) / SAMPLE_DT));
+      for (let ko = kMin; ko <= kMax; ko++) {
+        const pO = other.arr[ko];
+        if (!pO) continue;
+        if (obbOverlap(pT.x, pT.y, pT.heading, slotRobotW[target.idx], slotRobotL[target.idx],
+                       pO.x, pO.y, pO.heading, slotRobotW[other.idx], slotRobotL[other.idx])) {
+          (hitTimesPerSlot[target.idx] = hitTimesPerSlot[target.idx] || []).push(pT.t);
+          break; // one hit is enough for this outer sample
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < presampled.length - 1; i++) {
+    for (let j = i + 1; j < presampled.length; j++) {
+      checkSlotAgainstOther(presampled[i], presampled[j]);
+      checkSlotAgainstOther(presampled[j], presampled[i]);
+    }
+  }
+
+  // Merge consecutive hit-times into contiguous warning intervals.
+  const warnings = [];
+  for (const [idxStr, times] of Object.entries(hitTimesPerSlot)) {
+    const idx = parseInt(idxStr);
+    times.sort((a, b) => a - b);
+    let wStart = times[0], wEnd = times[0];
+    for (let k = 1; k < times.length; k++) {
+      if (times[k] - wEnd <= SAMPLE_DT * 2.5) {
+        wEnd = times[k];
+      } else {
+        warnings.push({ slotIdx: idx, timeStart: wStart, timeEnd: wEnd });
+        wStart = times[k]; wEnd = times[k];
+      }
+    }
+    warnings.push({ slotIdx: idx, timeStart: wStart, timeEnd: wEnd });
+  }
+  collisionData = { warnings };
+}
+
+function drawCollisionWarnings() {
+  if (!collisionData || !collisionData.warnings.length) return;
+  const DRAW_DT = 0.025; // dense enough for smooth line
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = 'rgba(255, 40, 40, 0.72)';
+  ctx.setLineDash([]);
+  for (const { slotIdx, timeStart, timeEnd } of collisionData.warnings) {
+    const slot = activeAutos[slotIdx];
+    if (!slot || !slot.timeline) continue;
+    ctx.beginPath();
+    let started = false;
+    for (let t = timeStart; t <= timeEnd + DRAW_DT * 0.5; t += DRAW_DT) {
+      const tc = Math.min(t, timeEnd);
+      const pos = getAnimPosFromTimeline(slot.timeline, tc);
+      if (!pos) continue;
+      const [cx, cy] = toCanvas(pos.x, pos.y);
+      if (!started) { ctx.moveTo(cx, cy); started = true; }
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+}
+
+// Get robot position from a specific timeline at time t.
+function getAnimPosFromTimeline(timeline, t) {
+  if (!timeline || !timeline.segments || timeline.segments.length === 0) return null;
+  for (const seg of timeline.segments) {
+    const localT = t - seg.startTime;
+    const tl = seg.timeline;
+    if (localT <= tl.totalTime + 0.001) {
+      const clampedT = Math.max(0, Math.min(localT, tl.totalTime));
+      const samps = tl.samples;
+      if (samps.length === 0) return null;
+      const frac = clampedT / tl.totalTime;
+      const idx = Math.min(Math.floor(frac * (samps.length - 1)), samps.length - 2);
+      const a = samps[idx], b = samps[idx + 1];
+      const f = (clampedT - a.time) / Math.max(b.time - a.time, 1e-9);
+      return {
+        x: a.x + f*(b.x - a.x),
+        y: a.y + f*(b.y - a.y),
+        heading: a.heading + f*(b.heading - a.heading),
+        color: seg.color
+      };
+    }
+    if (t < seg.startTime) break;
+  }
+  // Past end — return last known position
+  const last = timeline.segments[timeline.segments.length - 1];
+  const lsamps = last.timeline.samples;
+  const lp = lsamps[lsamps.length - 1];
+  return { x: lp.x, y: lp.y, heading: lp.heading, color: last.color };
+}
+
+// Max total time across all active timelines (used for scrubber).
+function maxAnimTime() {
+  if (mode === 'single') return combinedTimeline ? combinedTimeline.totalTime : 1;
+  let max = 0;
+  for (const slot of activeAutos) {
+    if (slot && slot.timeline) max = Math.max(max, slot.timeline.totalTime);
+  }
+  return max || 1;
+}
+
+function animTick(wallNow) {
+  if (!animPlaying) return;
+  if (animLastWall === null) animLastWall = wallNow;
+  const dt = (wallNow - animLastWall) / 1000 * animSpeed;
+  animLastWall = wallNow;
+  animTime += dt;
+  const maxT = maxAnimTime();
+  if (animTime >= maxT) {
+    animTime = maxT;
+    animPlaying = false;
+    document.getElementById('animPlayBtn').textContent = '▶ Play';
+  }
+  updateScrubberFromTime();
+  render();
+  if (animPlaying) animRAF = requestAnimationFrame(animTick);
+}
+
+function updateScrubberFromTime() {
+  const scrubber = document.getElementById('animScrubber');
+  const label = document.getElementById('animTimeLabel');
+  const maxT = maxAnimTime();
+  scrubber.value = Math.round((animTime / maxT) * 1000);
+  label.textContent = `${animTime.toFixed(2)}s / ${maxT.toFixed(2)}s`;
+}
+
+// ---------- DRAWING ----------
+function setStatus(msg, isError) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (isError ? ' error' : '');
+}
+
+function initCanvas() {
+  const maxW = Math.min(window.innerWidth - 60, 1000);
+  scale = maxW / FIELD_WIDTH;
+  const w = FIELD_WIDTH * scale;
+  const h = FIELD_HEIGHT * scale;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function toCanvas(x, y) {
+  return [x * scale, (FIELD_HEIGHT - y) * scale];
+}
+
+function drawGrid() {
+  if (!document.getElementById('showGrid').checked) return;
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x <= FIELD_WIDTH; x++) {
+    const [cx] = toCanvas(x, 0);
+    ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, FIELD_HEIGHT * scale); ctx.stroke();
+  }
+  for (let y = 0; y <= FIELD_HEIGHT; y++) {
+    const [, cy] = toCanvas(0, y);
+    ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(FIELD_WIDTH * scale, cy); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  for (let x = 0; x <= FIELD_WIDTH; x += 2) {
+    const [cx] = toCanvas(x, 0);
+    ctx.fillText(x + 'm', cx, FIELD_HEIGHT * scale - 4);
+  }
+  ctx.textAlign = 'right';
+  for (let y = 0; y <= FIELD_HEIGHT; y += 2) {
+    const [, cy] = toCanvas(0, y);
+    ctx.fillText(y + 'm', 28, cy + 3);
+  }
+}
+
+function drawFieldBorder() {
+  ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, FIELD_WIDTH * scale, FIELD_HEIGHT * scale);
+}
+
+function drawArrowhead(fromX, fromY, toX, toY, color) {
+  const angle = Math.atan2(toY - fromY, toX - fromX);
+  const len = 10;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(toX, toY);
+  ctx.lineTo(toX - len * Math.cos(angle - 0.4), toY - len * Math.sin(angle - 0.4));
+  ctx.lineTo(toX - len * Math.cos(angle + 0.4), toY - len * Math.sin(angle + 0.4));
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawRobot(x, y, headingRad, color, w, l) {
+  w = w !== undefined ? w : ROBOT_W;
+  l = l !== undefined ? l : ROBOT_L;
+  const [cx, cy] = toCanvas(x, y);
+  const rw = w * scale;
+  const rl = l * scale;
+  ctx.save();
+  ctx.translate(cx, cy);
+  // Canvas Y is flipped vs field Y
+  ctx.rotate(-headingRad);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.fillStyle = color + '33';
+  ctx.beginPath();
+  ctx.rect(-rl/2, -rw/2, rl, rw);
+  ctx.fill();
+  ctx.stroke();
+  // Front arrow
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(rl/2 + 4, 0);
+  ctx.stroke();
+  // Arrow tip
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(rl/2 + 4 + 8, 0);
+  ctx.lineTo(rl/2 + 4, -5);
+  ctx.lineTo(rl/2 + 4, 5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawSinglePathData(pathData, pathColor, isFirst, isLast, pathTimeline) {
+  if (!pathData || !pathData.waypoints || pathData.waypoints.length < 2) return;
+  const wp = pathData.waypoints;
+  const showCtrl = document.getElementById('showControls').checked;
+  const showArrows = document.getElementById('showArrows').checked;
+  const showWp = document.getElementById('showWaypoints').checked;
+  const showEvents = document.getElementById('showEventMarkers').checked;
+  const showTimings = document.getElementById('showTimings').checked;
+
+  // Bezier path
+  ctx.strokeStyle = pathColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  const [sx, sy] = toCanvas(wp[0].anchor.x, wp[0].anchor.y);
+  ctx.moveTo(sx, sy);
+  for (let i = 0; i < wp.length - 1; i++) {
+    const nc = wp[i].nextControl;
+    const pc = wp[i+1].prevControl;
+    if (nc && pc) {
+      const [ncx, ncy] = toCanvas(nc.x, nc.y);
+      const [pcx, pcy] = toCanvas(pc.x, pc.y);
+      const [ax, ay] = toCanvas(wp[i+1].anchor.x, wp[i+1].anchor.y);
+      ctx.bezierCurveTo(ncx, ncy, pcx, pcy, ax, ay);
+    } else if (nc) {
+      const [ncx, ncy] = toCanvas(nc.x, nc.y);
+      const [ax, ay] = toCanvas(wp[i+1].anchor.x, wp[i+1].anchor.y);
+      ctx.quadraticCurveTo(ncx, ncy, ax, ay);
+    } else if (pc) {
+      const [pcx, pcy] = toCanvas(pc.x, pc.y);
+      const [ax, ay] = toCanvas(wp[i+1].anchor.x, wp[i+1].anchor.y);
+      ctx.quadraticCurveTo(pcx, pcy, ax, ay);
+    } else {
+      const [ax, ay] = toCanvas(wp[i+1].anchor.x, wp[i+1].anchor.y);
+      ctx.lineTo(ax, ay);
+    }
+  }
+  ctx.stroke();
+
+  // Direction arrows
+  if (showArrows) {
+    for (let i = 0; i < wp.length - 1; i++) {
+      const p0 = wp[i].anchor;
+      const p1 = wp[i].nextControl || wp[i].anchor;
+      const p2 = wp[i+1].prevControl || wp[i+1].anchor;
+      const p3 = wp[i+1].anchor;
+      const calcPt = (t) => {
+        const m = 1 - t;
+        return { x: m**3*p0.x+3*m**2*t*p1.x+3*m*t**2*p2.x+t**3*p3.x,
+                 y: m**3*p0.y+3*m**2*t*p1.y+3*m*t**2*p2.y+t**3*p3.y };
+      };
+      const pa = calcPt(0.48), pb = calcPt(0.52);
+      const [cax, cay] = toCanvas(pa.x, pa.y);
+      const [cbx, cby] = toCanvas(pb.x, pb.y);
+      drawArrowhead(cax, cay, cbx, cby, pathColor);
+    }
+  }
+
+  // Control lines & points
+  if (showCtrl) {
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = pathColor + '55';
+    ctx.lineWidth = 1;
+    for (const w of wp) {
+      for (const key of ['prevControl', 'nextControl']) {
+        if (w[key]) {
+          const [ax, ay] = toCanvas(w.anchor.x, w.anchor.y);
+          const [cx, cy] = toCanvas(w[key].x, w[key].y);
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.stroke();
+        }
+      }
+    }
+    ctx.setLineDash([]);
+    for (const w of wp) {
+      for (const key of ['prevControl', 'nextControl']) {
+        if (w[key]) {
+          const [cx, cy] = toCanvas(w[key].x, w[key].y);
+          ctx.fillStyle = '#ffd93d';
+          ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+
+  // Waypoint anchors + timing labels
+  if (showWp) {
+    for (let i = 0; i < wp.length; i++) {
+      const [ax, ay] = toCanvas(wp[i].anchor.x, wp[i].anchor.y);
+      let color = pathColor;
+      let radius = 5;
+      if (i === 0 && isFirst) { color = '#6bff6b'; radius = 8; }
+      else if (i === wp.length - 1 && isLast) { color = '#ff6bff'; radius = 8; }
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(ax, ay, radius, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 9px sans-serif';
+      ctx.textAlign = 'center';
+      let text = '';
+      if (i === 0 && isFirst) text = 'START';
+      else if (i === wp.length - 1 && isLast) text = 'END';
+      else if (wp[i].linkedName) text = wp[i].linkedName;
+      if (text) ctx.fillText(text, ax, ay - radius - 4);
+
+      // Timing label
+      if (showTimings && pathTimeline && pathTimeline.waypointTimes[i] !== undefined) {
+        const t = pathTimeline.waypointTimes[i];
+        ctx.fillStyle = '#ffd93dcc';
+        ctx.font = '9px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${t.toFixed(2)}s`, ax, ay + radius + 11);
+      }
+    }
+  }
+
+  // Event markers
+  if (showEvents && pathData.eventMarkers) {
+    for (const em of pathData.eventMarkers) {
+      const pos = em.waypointRelativePos;
+      const segIdx = Math.min(Math.floor(pos), wp.length - 2);
+      const t = pos - segIdx;
+      const p0 = wp[segIdx].anchor;
+      const p1 = wp[segIdx].nextControl || p0;
+      const p2 = wp[segIdx+1].prevControl || wp[segIdx+1].anchor;
+      const p3 = wp[segIdx+1].anchor;
+      const m = 1 - t;
+      const ex = m**3*p0.x+3*m**2*t*p1.x+3*m*t**2*p2.x+t**3*p3.x;
+      const ey = m**3*p0.y+3*m**2*t*p1.y+3*m*t**2*p2.y+t**3*p3.y;
+      const [cx, cy] = toCanvas(ex, ey);
+      ctx.fillStyle = '#ffd93d';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy-7); ctx.lineTo(cx+5, cy); ctx.lineTo(cx, cy+7); ctx.lineTo(cx-5, cy);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd93d';
+      ctx.font = 'bold 8px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(em.name, cx, cy - 10);
+    }
+  }
+
+  // Rotation indicators
+  const drawRotIndicator = (anchor, rotation, color) => {
+    const [ax, ay] = toCanvas(anchor.x, anchor.y);
+    const rad = -rotation * Math.PI / 180;
+    const len = 18;
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ax + len*Math.cos(rad), ay + len*Math.sin(rad)); ctx.stroke();
+    drawArrowhead(ax, ay, ax + len*Math.cos(rad), ay + len*Math.sin(rad), color);
+  };
+  if (isFirst && pathData.idealStartingState) drawRotIndicator(wp[0].anchor, pathData.idealStartingState.rotation, '#6bff6b');
+  if (isLast && pathData.goalEndState) drawRotIndicator(wp[wp.length-1].anchor, pathData.goalEndState.rotation, '#ff6bff');
+}
+
+function render() {
+  initCanvas();
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#0d1b2a';
+  ctx.fillRect(0, 0, FIELD_WIDTH * scale, FIELD_HEIGHT * scale);
+  if (fieldImg.complete && fieldImg.naturalWidth > 0) {
+    // field26.png: image is 3508x1814px, white field border runs from
+    // pixel (59,89) to (3447,1724). Map that rectangle to the full canvas.
+    const cW = FIELD_WIDTH * scale;
+    const cH = FIELD_HEIGHT * scale;
+    const sX = cW / 3388; // 3388 = 3447-59 field pixels wide
+    const sY = cH / 1635; // 1635 = 1724-89 field pixels tall
+    ctx.drawImage(fieldImg, -59 * sX, -89 * sY, 3508 * sX, 1814 * sY);
+  }
+  drawGrid();
+  drawFieldBorder();
+
+  if (mode === 'single' && singlePath) {
+    const tl = combinedTimeline ? combinedTimeline.segments[0].timeline : null;
+    drawSinglePathData(singlePath, '#00d4ff', true, true, tl);
+    if (combinedTimeline) {
+      const pos = getAnimPosFromTimeline(combinedTimeline, animTime);
+      if (pos) drawRobot(pos.x, pos.y, pos.heading, '#00d4ff');
+    }
+  } else if (mode === 'multi-auto') {
+    const anyActive = activeAutos.some(a => a !== null);
+    if (!anyActive) {
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.font = '16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Select an auto from the dropdowns above', FIELD_WIDTH * scale / 2, FIELD_HEIGHT * scale / 2);
+      return;
+    }
+    // Draw paths for each active slot (all paths in a slot share one color)
+    activeAutos.forEach(slot => {
+      if (!slot) return;
+      const total = slot.paths.length;
+      slot.paths.forEach((p, i) => {
+        const seg = slot.timeline ? slot.timeline.segments[i] : null;
+        const tl = seg ? seg.timeline : null;
+        drawSinglePathData(p.data, slot.color, i === 0, i === total - 1, tl);
+      });
+    });
+    // Collision warning overlay
+    if (document.getElementById('showCollisions').checked) drawCollisionWarnings();
+    // Draw robots for each active slot at current animTime
+    activeAutos.forEach((slot, i) => {
+      if (!slot || !slot.timeline) return;
+      const pos = getAnimPosFromTimeline(slot.timeline, animTime);
+      if (pos) drawRobot(pos.x, pos.y, pos.heading, slot.color, slotRobotW[i], slotRobotL[i]);
+    });
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.font = '16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Load a folder for each slot to get started', FIELD_WIDTH * scale / 2, FIELD_HEIGHT * scale / 2);
+  }
+}
+
+// ---------- AUTO RESOLUTION ----------
+function extractPathCommands(cmd) {
+  const results = [];
+  if (!cmd) return results;
+  if (cmd.type === 'path') results.push({ type: 'path', name: cmd.data.pathName });
+  else if (cmd.type === 'named') results.push({ type: 'named', name: cmd.data.name });
+  else if (cmd.data && cmd.data.commands)
+    for (const sub of cmd.data.commands) results.push(...extractPathCommands(sub));
+  return results;
+}
+
+function resolveAutoSlot(slotIdx, name) {
+  if (!name) {
+    activeAutos[slotIdx] = null;
+    rebuildTimelines();
+    updateAutoLegend();
+    render(); showPathInfo();
+    return;
+  }
+  const aLib = effectiveAutoLibrary(slotIdx);
+  const pLib = effectivePathLibrary(slotIdx);
+  const ad = aLib[name];
+  if (!ad) return;
+  const commands = extractPathCommands(ad.command);
+  const pathCommands = commands.filter(c => c.type === 'path');
+  const slotColor = AUTO_SLOT_COLORS[slotIdx];
+  const missing = [];
+  const paths = [];
+
+  pathCommands.forEach(cmd => {
+    let data = pLib[cmd.name] || pLib[cmd.name + '.path'];
+    if (!data) {
+      for (const key of Object.keys(pLib)) {
+        if (key.replace(/\.(path|json)$/, '') === cmd.name) { data = pLib[key]; break; }
+      }
+    }
+    if (data) paths.push({ name: cmd.name, data, color: slotColor });
+    else missing.push(cmd.name);
+  });
+
+  if (missing.length > 0) setStatus(`Slot ${slotIdx + 1} warning: missing path(s): ${missing.join(', ')}`, true);
+  activeAutos[slotIdx] = { name, autoData: ad, paths, color: slotColor, timeline: null };
+  rebuildTimelines();
+  updateAutoLegend();
+  render();
+  showPathInfo();
+}
+
+function updateAutoLegend() {
+  const legendEl = document.getElementById('autoLegend');
+  const active = activeAutos.filter(a => a !== null);
+  if (active.length > 0 && mode === 'multi-auto') {
+    legendEl.style.display = 'flex';
+    legendEl.innerHTML = active.map(slot =>
+      `<div class="legend-item"><div class="legend-swatch" style="background:${slot.color}"></div> ${slot.name} (${slot.paths.length} path${slot.paths.length !== 1 ? 's' : ''})</div>`
+    ).join('');
+  } else {
+    legendEl.style.display = 'none';
+    legendEl.innerHTML = '';
+  }
+}
+
+function rebuildTimelines() {
+  if (mode === 'single' && singlePath) {
+    combinedTimeline = buildAutoTimeline([{data: singlePath, color: '#00d4ff', name: 'path'}]);
+    activeAutos[0] = null; activeAutos[1] = null; activeAutos[2] = null;
+  } else {
+    combinedTimeline = null;
+    activeAutos.forEach(slot => {
+      if (!slot) return;
+      slot.timeline = buildAutoTimeline(slot.paths);
+    });
+  }
+  animTime = 0; animPlaying = false;
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+  animLastWall = null;
+  document.getElementById('animPlayBtn').textContent = '▶ Play';
+
+  const hasAny = mode === 'single'
+    ? !!combinedTimeline
+    : activeAutos.some(a => a && a.timeline);
+  document.getElementById('animBar').style.display = hasAny ? 'flex' : 'none';
+  if (hasAny) updateScrubberFromTime();
+  computeCollisions();
+}
+
+function showPathInfo() {
+  const el = document.getElementById('pathInfo');
+  const details = document.getElementById('pathDetails');
+
+  if (mode === 'single' && singlePath) {
+    el.style.display = 'block';
+    const wp = singlePath.waypoints;
+    const gc = singlePath.globalConstraints || {};
+    const start = singlePath.idealStartingState || {};
+    const end = singlePath.goalEndState || {};
+    const tl = combinedTimeline ? combinedTimeline.segments[0].timeline : null;
+    let html = '<table>';
+    html += `<tr><th>Waypoints</th><td>${wp.length}</td></tr>`;
+    { const u = gc.unlimited === true;
+      const v = u ? 'unlimited' : (gc.maxVelocity    != null ? gc.maxVelocity    : DEFAULT_MAX_VEL);
+      const a = u ? 'unlimited' : (gc.maxAcceleration != null ? gc.maxAcceleration : DEFAULT_MAX_ACCEL);
+      const def = ' <span style="color:#888;font-size:0.75em">(default)</span>';
+      html += `<tr><th>Max Velocity</th><td>${v} m/s${!u && gc.maxVelocity    == null ? def : ''}</td></tr>`;
+      html += `<tr><th>Max Acceleration</th><td>${a} m/s²${!u && gc.maxAcceleration == null ? def : ''}</td></tr>`;
+    }
+    html += `<tr><th>Start Velocity</th><td>${start.velocity ?? 0} m/s</td></tr>`;
+    html += `<tr><th>End Velocity</th><td>${end.velocity ?? 0} m/s</td></tr>`;
+    html += `<tr><th>Estimated Duration</th><td><b>${tl ? tl.totalTime.toFixed(3) + 's' : '—'}</b></td></tr>`;
+    html += `<tr><th>Path Length</th><td>${tl ? tl.totalArc.toFixed(3) + 'm' : '—'}</td></tr>`;
+    html += '<tr><th colspan="2" style="padding-top:8px">Waypoint Times</th></tr>';
+    wp.forEach((w, i) => {
+      const t = tl ? tl.waypointTimes[i] : null;
+      const lbl = w.linkedName ? ` [${w.linkedName}]` : '';
+      html += `<tr><th>Pt ${i}${lbl}</th><td>(${w.anchor.x.toFixed(3)}, ${w.anchor.y.toFixed(3)}) — <b style="color:#ffd93d">${t !== null ? t.toFixed(3) + 's' : '—'}</b></td></tr>`;
+    });
+    html += '</table>';
+    details.innerHTML = html;
+
+  } else if (mode === 'multi-auto') {
+    const active = activeAutos.filter(a => a !== null);
+    if (active.length === 0) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    let html = '';
+    const maxT = maxAnimTime();
+    html += '<table>';
+    html += `<tr><th>Longest Auto</th><td><b style="color:#ffd93d">${maxT.toFixed(3)}s</b></td></tr>`;
+    html += `<tr><th>Active Autos</th><td>${active.length}</td></tr>`;
+    html += '</table>';
+    active.forEach(slot => {
+      const allCmds = extractPathCommands(slot.autoData.command);
+      html += `<h3 class="section-header" style="color:${slot.color}; margin-top:14px">▶ ${slot.name}</h3>`;
+      html += '<table>';
+      html += `<tr><th>Duration</th><td><b style="color:#ffd93d">${slot.timeline ? slot.timeline.totalTime.toFixed(3) + 's' : '—'}</b></td></tr>`;
+      html += `<tr><th>Path Segments</th><td>${slot.paths.length}</td></tr>`;
+      html += `<tr><th>Reset Odometry</th><td>${slot.autoData.resetOdom ? 'Yes' : 'No'}</td></tr>`;
+      html += '<tr><th colspan="2" style="padding-top:6px">Command Sequence</th></tr>';
+      allCmds.forEach((c, i) => {
+        const badge = c.type === 'path'
+          ? `<span class="cmd-label cmd-path">PATH</span>`
+          : `<span class="cmd-label cmd-named">COMMAND</span>`;
+        html += `<tr><th>${i + 1}</th><td>${c.name} ${badge}</td></tr>`;
+      });
+      if (slot.timeline && slot.paths.length > 0) {
+        html += '<tr><th colspan="2" style="padding-top:6px">Path Timing</th></tr>';
+        slot.paths.forEach((p, pidx) => {
+          const seg = slot.timeline.segments[pidx];
+          const tl = seg ? seg.timeline : null;
+          html += `<tr><th style="font-weight:normal">${p.name}</th><td>@${seg ? seg.startTime.toFixed(3) + 's' : '—'}, dur ${tl ? tl.totalTime.toFixed(3) + 's' : '—'}</td></tr>`;
+        });
+      }
+      html += '</table>';
+    });
+    details.innerHTML = html;
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+// ---------- FILE HANDLERS ----------
+
+// Per-slot folder loaders
+document.querySelectorAll('.slot-folder-input').forEach(input => {
+  input.addEventListener('change', (e) => {
+    const slotIdx = parseInt(e.target.dataset.slot);
+    const allFiles = Array.from(e.target.files);
+    if (allFiles.length === 0) return;
+
+    slotPathLibraries[slotIdx] = {};
+    slotAutoLibraries[slotIdx] = {};
+    slotSettingsLoaded[slotIdx] = false;
+    // Reset this slot's robot dims to defaults until settings.json is parsed
+    slotRobotW[slotIdx] = 0.9017;
+    slotRobotL[slotIdx] = 0.8509;
+    let pending = 0;
+
+    const tryFinalize = () => {
+      if (--pending > 0) return;
+      populateSlotDropdown(slotIdx);
+      populateDropdowns(); // also refresh path dropdown
+      const nAutos = Object.keys(slotAutoLibraries[slotIdx]).length;
+      const nPaths = Object.keys(slotPathLibraries[slotIdx]).length / 2;
+      const robotInfo = slotSettingsLoaded[slotIdx]
+        ? ` | Robot: ${slotRobotW[slotIdx].toFixed(4)}m × ${slotRobotL[slotIdx].toFixed(4)}m` : '';
+      document.getElementById(`slotFolderBtn${slotIdx}`).classList.add('loaded');
+      document.getElementById(`slotFolderBtn${slotIdx}`).title =
+        `Slot ${slotIdx + 1}: ${nPaths} path(s), ${nAutos} auto(s)${robotInfo}. Click to reload.`;
+      setStatus(`Slot ${slotIdx + 1}: ${nPaths} path(s), ${nAutos} auto(s)${slotSettingsLoaded[slotIdx] ? ' + settings.json' : ''}.`);
+      // Enable combo check when ≥2 slots have autos loaded
+      const loadedCount = [0, 1, 2].filter(i => Object.keys(slotAutoLibraries[i]).length > 0).length;
+      document.getElementById('comboCheckBtn').disabled = loadedCount < 2;
+      // Re-resolve the slot if it had a selection
+      const sel = document.getElementById(`autoSelect${slotIdx}`);
+      if (sel.value) resolveAutoSlot(slotIdx, sel.value);
+      else render(); // refresh empty state
+    };
+
+    allFiles.forEach(file => {
+      const name = file.name;
+      const isSettings = name === 'settings.json';
+      const isPath = name.endsWith('.path');
+      const isAuto = name.endsWith('.auto');
+      if (!isPath && !isAuto && !isSettings) return;
+
+      pending++;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (isSettings) {
+            applySettings(data); // updates global defaults + fieldInfo display
+            slotSettingsLoaded[slotIdx] = true;
+            // Store per-slot robot dims from this team's settings
+            if (data.robotWidth  != null) slotRobotW[slotIdx] = data.robotWidth;
+            if (data.robotLength != null) slotRobotL[slotIdx] = data.robotLength;
+          } else if (isPath && data.waypoints) {
+            const key = name.replace(/\.path$/, '');
+            slotPathLibraries[slotIdx][key] = data;
+            slotPathLibraries[slotIdx][name] = data;
+          } else if (isAuto && data.command) {
+            const key = name.replace(/\.auto$/, '');
+            slotAutoLibraries[slotIdx][key] = data;
+          }
+        } catch (err) { /* skip malformed */ }
+        tryFinalize();
+      };
+      reader.readAsText(file);
+    });
+
+    if (pending === 0) {
+      setStatus(`Slot ${slotIdx + 1}: no .path or .auto files found.`, true);
+    }
+  });
+});
+
+function populateSlotDropdown(slotIdx) {
+  const sel = document.getElementById(`autoSelect${slotIdx}`);
+  const prevVal = sel.value;
+  const lib = effectiveAutoLibrary(slotIdx);
+  const names = Object.keys(lib).sort();
+  sel.innerHTML = '<option value="">— none —</option>';
+  names.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name; opt.textContent = name;
+    sel.appendChild(opt);
+  });
+  // Restore selection if still available
+  if (prevVal && lib[prevVal]) sel.value = prevVal;
+}
+
+function populateDropdowns() {
+  [0, 1, 2].forEach(i => populateSlotDropdown(i));
+
+  // Paths: combined from all slot libraries
+  const pathSel = document.getElementById('pathSelect');
+  pathSel.innerHTML = '<option value="">— select path —</option>';
+  const pathLib = combinedPathLibrary();
+  const pathNames = [...new Set(Object.keys(pathLib).map(k => k.replace(/\.path$/, '')))].sort();
+  pathNames.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name; opt.textContent = name;
+    pathSel.appendChild(opt);
+  });
+}
+
+// Mode tabs
+let viewMode = 'auto';
+
+document.getElementById('tabAuto').addEventListener('click', () => {
+  viewMode = 'auto';
+  mode = 'multi-auto';
+  document.getElementById('tabAuto').classList.add('active');
+  document.getElementById('tabPath').classList.remove('active');
+  document.getElementById('autoSelectGroup').style.display = 'flex';
+  document.getElementById('pathSelectGroup').style.display = 'none';
+  document.getElementById('singleLegend').style.display = 'none';
+  updateAutoLegend();
+  rebuildTimelines();
+  render(); showPathInfo();
+});
+
+document.getElementById('tabPath').addEventListener('click', () => {
+  viewMode = 'path';
+  document.getElementById('tabPath').classList.add('active');
+  document.getElementById('tabAuto').classList.remove('active');
+  document.getElementById('pathSelectGroup').style.display = 'flex';
+  document.getElementById('autoSelectGroup').style.display = 'none';
+  document.getElementById('pathSelect').dispatchEvent(new Event('change'));
+});
+
+// Auto slot selects
+document.querySelectorAll('.auto-sel').forEach(sel => {
+  sel.addEventListener('change', (e) => {
+    const slotIdx = parseInt(e.target.dataset.slot);
+    mode = 'multi-auto';
+    singlePath = null;
+    document.getElementById('singleLegend').style.display = 'none';
+    resolveAutoSlot(slotIdx, e.target.value);
+  });
+});
+
+document.getElementById('pathSelect').addEventListener('change', (e) => {
+  const name = e.target.value;
+  if (!name) return;
+  const pathLib = combinedPathLibrary();
+  singlePath = pathLib[name] || pathLib[name + '.path'];
+  if (!singlePath) { setStatus('Path not found: ' + name, true); return; }
+  mode = 'single'; activeAutos = [null, null, null];
+  document.getElementById('singleLegend').style.display = 'flex';
+  document.getElementById('autoLegend').style.display = 'none';
+  setStatus('Path: ' + name);
+  rebuildTimelines(); render(); showPathInfo();
+});
+
+// Toggles
+document.querySelectorAll('.toggle-group input').forEach(cb => cb.addEventListener('change', render));
+
+// Animation controls
+document.getElementById('animPlayBtn').addEventListener('click', () => {
+  const maxT = maxAnimTime();
+  if (maxT <= 1 && mode !== 'single' && !activeAutos.some(a => a)) return;
+  if (animTime >= maxT) { animTime = 0; }
+  animPlaying = !animPlaying;
+  document.getElementById('animPlayBtn').textContent = animPlaying ? '⏸ Pause' : '▶ Play';
+  if (animPlaying) {
+    animLastWall = null;
+    animRAF = requestAnimationFrame(animTick);
+  } else {
+    if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+  }
+});
+
+document.getElementById('animResetBtn').addEventListener('click', () => {
+  animTime = 0; animPlaying = false;
+  document.getElementById('animPlayBtn').textContent = '▶ Play';
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+  updateScrubberFromTime(); render();
+});
+
+document.getElementById('animScrubber').addEventListener('input', (e) => {
+  animPlaying = false;
+  document.getElementById('animPlayBtn').textContent = '▶ Play';
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+  animTime = (e.target.value / 1000) * maxAnimTime();
+  updateScrubberFromTime(); render();
+});
+
+// Speed buttons
+const speedMap = { spd025: 0.25, spd05: 0.5, spd1: 1.0, spd2: 2.0 };
+Object.entries(speedMap).forEach(([id, spd]) => {
+  document.getElementById(id).addEventListener('click', () => {
+    animSpeed = spd;
+    Object.keys(speedMap).forEach(k => document.getElementById(k).classList.toggle('active', k === id));
+  });
+});
+
+// Tooltip
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  tooltip.style.display = 'block';
+  tooltip.style.left = (mx + 14) + 'px';
+  tooltip.style.top = (my - 10) + 'px';
+  tooltip.textContent = `(${(mx/scale).toFixed(2)}m, ${(FIELD_HEIGHT - my/scale).toFixed(2)}m)`;
+});
+canvas.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+window.addEventListener('resize', render);
+render();
+
+// ---------- SAFE COMBO CHECK ----------
+
+function buildTimelineForAutoName(name, slotIdx) {
+  const aLib = slotIdx != null ? effectiveAutoLibrary(slotIdx) : {};
+  const pLib = slotIdx != null ? effectivePathLibrary(slotIdx) : combinedPathLibrary();
+  const ad = aLib[name];
+  if (!ad) return null;
+  const commands = extractPathCommands(ad.command);
+  const pathCommands = commands.filter(c => c.type === 'path');
+  const paths = [];
+  for (const cmd of pathCommands) {
+    let data = pLib[cmd.name] || pLib[cmd.name + '.path'];
+    if (!data) {
+      for (const key of Object.keys(pLib)) {
+        if (key.replace(/\.(path|json)$/, '') === cmd.name) { data = pLib[key]; break; }
+      }
+    }
+    if (!data) return null;
+    paths.push({ name: cmd.name, data, color: '#fff' });
+  }
+  if (paths.length === 0) return null;
+  return buildAutoTimeline(paths);
+}
+
+// extendTo: sample the timeline up to this time (filling final position past its own end).
+function presampleForCombo(timeline, extendTo) {
+  if (!timeline) return null;
+  const SAMPLE_DT = 0.04;
+  const ownMaxT = timeline.totalTime;
+  const endT = Math.max(ownMaxT, extendTo || 0);
+  const count = Math.ceil(endT / SAMPLE_DT) + 1;
+  const arr = [];
+  for (let k = 0; k <= count; k++) {
+    const t = Math.min(k * SAMPLE_DT, endT);
+    // getAnimPosFromTimeline returns final position for t > ownMaxT (parked robot)
+    const pos = getAnimPosFromTimeline(timeline, t);
+    arr.push(pos ? { t, x: pos.x, y: pos.y, heading: pos.heading } : null);
+  }
+  return { arr, maxT: ownMaxT };
+}
+
+// Returns true if the two presampled autos would collide (OBB within ±0.5s at any point).
+function pairCollides(sampA, sampB, wA, lA, wB, lB) {
+  const TIME_WINDOW = 0.5;
+  const SAMPLE_DT   = 0.04;
+  // Check A's positions against B's window
+  for (let ki = 0; ki < sampA.arr.length; ki++) {
+    const pA = sampA.arr[ki];
+    if (!pA) continue;
+    const kMin = Math.max(0, Math.round((pA.t - TIME_WINDOW) / SAMPLE_DT));
+    const kMax = Math.min(sampB.arr.length - 1, Math.round((pA.t + TIME_WINDOW) / SAMPLE_DT));
+    for (let ko = kMin; ko <= kMax; ko++) {
+      const pB = sampB.arr[ko];
+      if (!pB) continue;
+      if (obbOverlap(pA.x, pA.y, pA.heading, wA, lA, pB.x, pB.y, pB.heading, wB, lB)) return true;
+    }
+  }
+  // Check B's positions against A's window (asymmetric time window needs both directions)
+  for (let ki = 0; ki < sampB.arr.length; ki++) {
+    const pB = sampB.arr[ki];
+    if (!pB) continue;
+    const kMin = Math.max(0, Math.round((pB.t - TIME_WINDOW) / SAMPLE_DT));
+    const kMax = Math.min(sampA.arr.length - 1, Math.round((pB.t + TIME_WINDOW) / SAMPLE_DT));
+    for (let ko = kMin; ko <= kMax; ko++) {
+      const pA = sampA.arr[ko];
+      if (!pA) continue;
+      if (obbOverlap(pB.x, pB.y, pB.heading, wB, lB, pA.x, pA.y, pA.heading, wA, lA)) return true;
+    }
+  }
+  return false;
+}
+
+function yieldFrame() { return new Promise(r => setTimeout(r, 0)); }
+
+async function runComboCheck() {
+  const btn      = document.getElementById('comboCheckBtn');
+  const overlay  = document.getElementById('comboOverlay');
+  const progEl   = document.getElementById('comboProg');
+  const statusEl = document.getElementById('comboStatus');
+  const pairsEl  = document.getElementById('safePairs');
+  const triplesEl = document.getElementById('safeTriples');
+  const pairCountEl   = document.getElementById('safePairCount');
+  const tripleCountEl = document.getElementById('safeTripleCount');
+  const pairSumEl     = document.getElementById('pairSummary');
+  const tripleSumEl   = document.getElementById('tripleSummary');
+
+  overlay.style.display = 'block';
+  pairsEl.innerHTML = '';
+  triplesEl.innerHTML = '';
+  pairCountEl.textContent = '';
+  tripleCountEl.textContent = '';
+  pairSumEl.textContent = '';
+  tripleSumEl.textContent = '';
+  btn.disabled = true;
+
+  // --- Per-slot auto pools ---
+  const slotNames = [0, 1, 2].map(si => Object.keys(slotAutoLibraries[si]).sort());
+  const loadedSlots = [0, 1, 2].filter(si => slotNames[si].length > 0);
+
+  if (loadedSlots.length < 2) {
+    statusEl.textContent = 'Load folders for at least 2 slots first.';
+    pairsEl.innerHTML = '<span class="combo-none">Load folders for at least 2 slots to run the check.</span>';
+    triplesEl.innerHTML = '<span class="combo-none">–</span>';
+    btn.disabled = false;
+    return;
+  }
+
+  const totalAutos = loadedSlots.reduce((s, si) => s + slotNames[si].length, 0);
+  statusEl.textContent = `Building timelines for ${totalAutos} autos across ${loadedSlots.length} slot(s)…`;
+  progEl.style.width = '0%';
+  await yieldFrame();
+
+  // Phase 1a: build raw timelines per slot
+  const slotRawTls = [{}, {}, {}]; // si → name → autoTimeline|null
+  const skipped = [];
+  let globalMaxT = 0;
+  let autoDone = 0;
+
+  for (const si of loadedSlots) {
+    for (const name of slotNames[si]) {
+      const tl = buildTimelineForAutoName(name, si);
+      slotRawTls[si][name] = tl;
+      if (tl) globalMaxT = Math.max(globalMaxT, tl.totalTime);
+      else skipped.push(`Slot ${si + 1}:${name}`);
+      progEl.style.width = `${Math.round((++autoDone / totalAutos) * 10)}%`;
+      if (autoDone % 5 === 0) await yieldFrame();
+    }
+  }
+
+  // Phase 1b: presample all timelines extended to globalMaxT
+  const slotTls = [{}, {}, {}]; // si → name → presample|null
+  autoDone = 0;
+  for (const si of loadedSlots) {
+    for (const name of slotNames[si]) {
+      slotTls[si][name] = slotRawTls[si][name]
+        ? presampleForCombo(slotRawTls[si][name], globalMaxT) : null;
+      progEl.style.width = `${10 + Math.round((++autoDone / totalAutos) * 10)}%`;
+      if (autoDone % 5 === 0) await yieldFrame();
+    }
+  }
+
+  // Valid names per loaded slot
+  const slotValid = {}; // si → string[]
+  loadedSlots.forEach(si => {
+    slotValid[si] = slotNames[si].filter(n => slotTls[si][n] !== null);
+  });
+  if (loadedSlots.some(si => slotValid[si].length === 0)) {
+    const bad = loadedSlots.filter(si => slotValid[si].length === 0).map(i => `Slot ${i + 1}`).join(', ');
+    statusEl.textContent = `${bad} have no resolvable autos (missing .path files?).`;
+    pairsEl.innerHTML = '<span class="combo-none">Resolve path issues, then retry.</span>';
+    triplesEl.innerHTML = '<span class="combo-none">–</span>';
+    btn.disabled = false;
+    return;
+  }
+
+  // Phase 2: test all cross-slot pairs (slot A auto × slot B auto, A ≠ B)
+  // Build the list of slot pairs
+  const slotPairList = [];
+  for (let a = 0; a < loadedSlots.length - 1; a++)
+    for (let b = a + 1; b < loadedSlots.length; b++)
+      slotPairList.push([loadedSlots[a], loadedSlots[b]]);
+
+  const totalPairCombos = slotPairList.reduce((s, [sA, sB]) =>
+    s + slotValid[sA].length * slotValid[sB].length, 0);
+  statusEl.textContent = `Testing ${totalPairCombos} pair combination(s) across ${slotPairList.length} slot pair(s)…`;
+  await yieldFrame();
+
+  // pairSafe[`sA:nameA|||sB:nameB`] = bool (sA < sB always)
+  const pairSafe = {};
+  const safePairs = []; // {sA, nameA, sB, nameB}
+  let pairsDone = 0;
+
+  for (const [sA, sB] of slotPairList) {
+    const wA = slotRobotW[sA], lA = slotRobotL[sA];
+    const wB = slotRobotW[sB], lB = slotRobotL[sB];
+    for (const nameA of slotValid[sA]) {
+      for (const nameB of slotValid[sB]) {
+        const collides = pairCollides(slotTls[sA][nameA], slotTls[sB][nameB], wA, lA, wB, lB);
+        const key = `${sA}:${nameA}|||${sB}:${nameB}`;
+        pairSafe[key] = !collides;
+        if (!collides) safePairs.push({ sA, nameA, sB, nameB });
+        if (++pairsDone % 20 === 0) {
+          progEl.style.width = `${20 + Math.round((pairsDone / Math.max(totalPairCombos, 1)) * 50)}%`;
+          statusEl.textContent = `Testing pairs… ${pairsDone}/${totalPairCombos}`;
+          await yieldFrame();
+        }
+      }
+    }
+  }
+  progEl.style.width = '70%';
+
+  // Phase 3: safe triples — one auto from each loaded slot
+  const safeTriples = []; // {s0, n0, s1, n1, s2, n2}
+  const allThreeLoaded = loadedSlots.length === 3;
+
+  if (allThreeLoaded) {
+    const [s0, s1, s2] = loadedSlots;
+    const totalTripleCombos = slotValid[s0].length * slotValid[s1].length * slotValid[s2].length;
+    statusEl.textContent = `Deriving safe triples from ${totalTripleCombos} combination(s)…`;
+    await yieldFrame();
+
+    // Canonical pair key (lower slot index first)
+    const pKey = (sA, nA, sB, nB) =>
+      sA <= sB ? `${sA}:${nA}|||${sB}:${nB}` : `${sB}:${nB}|||${sA}:${nA}`;
+
+    let triplesDone = 0;
+    for (const n0 of slotValid[s0]) {
+      for (const n1 of slotValid[s1]) {
+        if (!pairSafe[pKey(s0, n0, s1, n1)]) { triplesDone += slotValid[s2].length; continue; }
+        for (const n2 of slotValid[s2]) {
+          if (pairSafe[pKey(s0, n0, s2, n2)] && pairSafe[pKey(s1, n1, s2, n2)])
+            safeTriples.push({ s0, n0, s1, n1, s2, n2 });
+          triplesDone++;
+        }
+        if (triplesDone % 50 === 0) {
+          progEl.style.width = `${70 + Math.round((triplesDone / Math.max(totalTripleCombos, 1)) * 28)}%`;
+          statusEl.textContent = `Deriving safe triples… ${triplesDone}/${totalTripleCombos}`;
+          await yieldFrame();
+        }
+      }
+    }
+  }
+  progEl.style.width = '100%';
+
+  // --- Render results ---
+  const chipColor = si => AUTO_SLOT_COLORS[si];
+
+  function loadCombo(slotIdxs, names) {
+    document.getElementById('tabAuto').click();
+    overlay.style.display = 'none';
+    slotIdxs.forEach((si, i) => {
+      const sel = document.getElementById(`autoSelect${si}`);
+      if (!sel) return;
+      sel.value = names[i];
+      sel.dispatchEvent(new Event('change'));
+    });
+    // Clear slots not in this combo
+    [0, 1, 2].filter(si => !slotIdxs.includes(si)).forEach(si => {
+      const sel = document.getElementById(`autoSelect${si}`);
+      if (sel && sel.value) { sel.value = ''; sel.dispatchEvent(new Event('change')); }
+    });
+  }
+
+  // Pairs
+  pairCountEl.textContent = `(${safePairs.length})`;
+  pairSumEl.textContent = `${safePairs.length} of ${totalPairCombos} cross-slot pair(s) are safe. Click to load.`;
+  if (safePairs.length === 0) {
+    pairsEl.innerHTML = '<span class="combo-none">No safe pairs found.</span>';
+  } else {
+    pairsEl.innerHTML = safePairs.map(({ sA, nameA, sB, nameB }) =>
+      `<span class="combo-chip" data-slots="${sA}|||${sB}" data-names="${nameA}|||${nameB}">` +
+      `<span class="swatch" style="background:${chipColor(sA)}"></span>${nameA}` +
+      ` + <span class="swatch" style="background:${chipColor(sB)}"></span>${nameB}` +
+      `</span>`
+    ).join('');
+  }
+
+  // Triples
+  if (allThreeLoaded) {
+    const [s0, s1, s2] = loadedSlots;
+    const totalTripleCombos = slotValid[s0].length * slotValid[s1].length * slotValid[s2].length;
+    tripleCountEl.textContent = `(${safeTriples.length})`;
+    tripleSumEl.textContent = `${safeTriples.length} of ${totalTripleCombos} triple combination(s) are safe.`;
+    if (safeTriples.length === 0) {
+      triplesEl.innerHTML = '<span class="combo-none">No safe triples found.</span>';
+    } else {
+      triplesEl.innerHTML = safeTriples.map(({ s0, n0, s1, n1, s2, n2 }) =>
+        `<span class="combo-chip triple" data-slots="${s0}|||${s1}|||${s2}" data-names="${n0}|||${n1}|||${n2}">` +
+        `<span class="swatch" style="background:${chipColor(s0)}"></span>${n0}` +
+        ` + <span class="swatch" style="background:${chipColor(s1)}"></span>${n1}` +
+        ` + <span class="swatch" style="background:${chipColor(s2)}"></span>${n2}` +
+        `</span>`
+      ).join('');
+    }
+  } else {
+    triplesEl.innerHTML = '<span class="combo-none">Load all 3 slot folders to check triples.</span>';
+    tripleCountEl.textContent = '';
+    tripleSumEl.textContent = '';
+  }
+
+  const skipNote = skipped.length
+    ? ` (${skipped.length} skipped — missing paths: ${skipped.join(', ')})`  : '';
+  statusEl.textContent = `Done.${skipNote}`;
+  btn.disabled = false;
+
+  // Chip click → load into viewer
+  document.querySelectorAll('.combo-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const slotIdxs = chip.dataset.slots.split('|||').map(Number);
+      const names    = chip.dataset.names.split('|||');
+      loadCombo(slotIdxs, names);
+    });
+  });
+}
+
+document.getElementById('comboCheckBtn').addEventListener('click', () => {
+  document.getElementById('comboOverlay').style.display = 'block';
+  runComboCheck();
+});
+document.getElementById('comboClose').addEventListener('click', () => {
+  document.getElementById('comboOverlay').style.display = 'none';
+  document.getElementById('comboCheckBtn').disabled = false;
+});
+</script>
+
+</body>
+</html>
